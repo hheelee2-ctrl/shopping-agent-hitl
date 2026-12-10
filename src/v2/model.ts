@@ -102,7 +102,6 @@ export function benefitsOf(receipts: Receipt[]) {
   return {
     orders: receipts.reduce((a, r) => a + r.orders.length, 0),
     spent: receipts.reduce((a, r) => a + r.total, 0),
-    saved: receipts.reduce((a, r) => a + r.saved, 0),
     points: receipts.reduce((a, r) => a + r.points, 0),
   };
 }

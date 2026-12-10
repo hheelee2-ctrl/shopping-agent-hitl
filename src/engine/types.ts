@@ -56,8 +56,6 @@ export type AgentEvent =
 export interface Receipt {
   orders: { id: string; sellerId: string; total: number; arriveAt: number; productIds: string[]; commission: boolean }[];
   total: number;
-  /** 같은 상품의 공식몰 가격보다 덜 낸 금액(원) */
-  saved: number;
   /** 데모 적립(합계의 1%). 실제 적립률이 아니다 */
   points: number;
 }

@@ -2,7 +2,7 @@ import type { L } from '../engine/types';
 
 /**
  * 판매처. 전부 가상이다 (실존 쇼핑몰·플랫폼과 무관).
- * Nod는 판매자가 아니다. 주문·배송·반품은 판매처가 처리하고, Nod는 찾고 담고 승인을 받는다.
+ * Nod는 판매자가 아니다. 주문·배송·반품은 브랜드 공식몰이 처리하고, Nod는 찾고 담고 승인을 받는다.
  */
 export type SellerKind = 'official' | 'select' | 'mall' | 'overseas';
 
@@ -23,7 +23,7 @@ export interface Seller {
   /** 반품 배송비(원). 0이면 무료 반품 */
   returnFee: number;
   overseas?: boolean;
-  /** 결제까지 끝난 주문에 판매처가 Nod에 내는 성과 수수료율(데모). 순위 계산에는 쓰지 않는다(R11) */
+  /** 결제까지 끝난 주문에 브랜드가 Nod에 내는 성과 수수료율(데모). 상품 추천에는 쓰지 않는다 */
   commission?: number;
 }
 
@@ -37,21 +37,8 @@ const official = (brand: string): Seller => ({
   fee: 3000, freeOver: 70000, cutoff: 14, days: 2, returnDays: 7, returnFee: 5000, commission: 0.03,
 });
 
-const LIST: Seller[] = [
-  ...BRANDS.map(official),
-  {
-    id: 'shelf', kind: 'select', name: { ko: '선반 셀렉트', en: 'Shelf Select' },
-    fee: 2500, freeOver: 150000, cutoff: 15, days: 1, returnDays: 14, returnFee: 0, commission: 0.05,
-  },
-  {
-    id: 'daero', kind: 'mall', name: { ko: '대로몰', en: 'Daero Mall' },
-    fee: 0, cutoff: 23, days: 1, returnDays: 30, returnFee: 0,
-  },
-  {
-    id: 'abroad', kind: 'overseas', name: { ko: '바다건너 직구', en: 'Overseas Direct' },
-    fee: 9000, cutoff: 12, days: 9, returnDays: null, returnFee: 0, overseas: true,
-  },
-];
+// Nod는 가격 비교를 하지 않는다. 상품은 그 브랜드 공식몰에서만 산다.
+const LIST: Seller[] = BRANDS.map(official);
 export const SELLERS: Record<string, Seller> = Object.fromEntries(LIST.map((s) => [s.id, s]));
 
 export const sellerOf = (id: string): Seller => SELLERS[id];

@@ -1,20 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowUp, ChatCircle, Compass, ListChecks, User } from '@phosphor-icons/react';
+import { ArrowUp, ChatCircle, ListChecks, User } from '@phosphor-icons/react';
 import { DEFAULT_PROFILE } from '../store/catalog';
-import { CATEGORY_L } from '../store/labels';
-import { photoUrl } from '../store/photos';
-import { SIZE_COMMON, type Category, type Product } from '../store/types';
+import { SIZE_COMMON } from '../store/types';
 import { loadSizes, loadStyle, saveSizes } from './profile';
 import { AskCard, Pulse, ReceiptCard, ResultCard, SuggestCards, TaskCard, WatchCard } from './Cards';
 import { benefitsOf, dayLabel, liveLine, STATUS_KO, statusOf } from './model';
-import { openingSuggestions } from './suggest';
 import { useNod, type Nod } from './useNod';
 import './nod.css';
 
-type Tab = 'chat' | 'browse' | 'tasks' | 'me';
+type Tab = 'chat' | 'tasks' | 'me';
 const TABS: { id: Tab; label: string; Icon: typeof ChatCircle }[] = [
   { id: 'chat', label: '대화', Icon: ChatCircle },
-  { id: 'browse', label: '둘러보기', Icon: Compass },
   { id: 'tasks', label: '한 일', Icon: ListChecks },
   { id: 'me', label: '나', Icon: User },
 ];
@@ -37,7 +33,6 @@ export default function NodApp() {
     <div className="nod-app">
       <main className="nod-body">
         {tab === 'chat' && <Chat nod={nod} limit={limit} />}
-        {tab === 'browse' && <Browse nod={nod} sizes={sizes} onGo={() => setTab('chat')} />}
         {tab === 'tasks' && <Tasks nod={nod} onGo={() => setTab('chat')} />}
         {tab === 'me' && <Me nod={nod} sizes={sizes} onSizes={setSizes} limit={limit} onLimit={setLimit} />}
       </main>
@@ -117,50 +112,6 @@ function Chat({ nod, limit }: { nod: Nod; limit: number }) {
   );
 }
 
-/* ── 둘러보기: 제안 묶음과 진열대 ── */
-const BROWSE_CATS: Category[] = ['coat', 'jacket', 'knit', 'shirt', 'pants', 'sneakers', 'bag'];
-function Browse({ nod, sizes, onGo }: { nod: Nod; sizes: typeof DEFAULT_PROFILE; onGo: () => void }) {
-  const [cat, setCat] = useState<Category>('coat');
-  const [open, setOpen] = useState<Product | null>(null);
-  const products = Object.values(nod.store.getState().products).filter((p) => p.category === cat && p.stock > 0);
-  const sugg = useMemo(() => openingSuggestions(nod.store, sizes), [nod.store, sizes]);
-  const sizeFor = (p: Product) => (p.category === 'pants' || p.category === 'skirt' ? sizes.bottom : ['sneakers', 'loafers', 'heels', 'boots'].includes(p.category) ? sizes.shoe : p.category === 'bag' ? 'FREE' : sizes.top) ?? 'M';
-  return (
-    <section className="page" aria-label="둘러보기">
-      <h1 className="page-h">둘러보기</h1>
-      <h2 className="sec-h">Nod가 할 수 있는 일</h2>
-      <SuggestCards items={sugg} nod={nod} onPicked={onGo} />
-      <h2 className="sec-h">진열대</h2>
-      <div className="cats" role="tablist">
-        {BROWSE_CATS.map((c) => <button key={c} type="button" role="tab" aria-selected={c === cat} className="chip-btn" onClick={() => setCat(c)}>{CATEGORY_L[c].ko}</button>)}
-      </div>
-      <div className="grid">
-        {products.map((p) => (
-          <button key={p.id} type="button" className="tile" onClick={() => setOpen(p)}>
-            <img src={photoUrl(p.id, 360) ?? ''} alt="" loading="lazy" decoding="async" />
-            <b>{p.name.ko}</b>
-            <span className="num">{won(p.price)}부터</span>
-          </button>
-        ))}
-      </div>
-      {open && (
-        <div className="sheet-bg" onClick={() => setOpen(null)}>
-          <div className="sheet" role="dialog" aria-label={open.name.ko} onClick={(e) => e.stopPropagation()}>
-            <img src={photoUrl(open.id, 480) ?? ''} alt="" />
-            <b>{open.name.ko}</b>
-            <span className="num">{won(open.price)}부터 · 판매처 {nod.store.offersOf(open.id).length}곳</span>
-            <p className="ask-sub">직접 담는 대신 Nod에게 맡겨요. 판매처와 배송비까지 비교해 드려요.</p>
-            <div className="btns">
-              <button type="button" className="btn primary" onClick={() => { nod.send(`${open.name.ko} ${sizeFor(open) === 'FREE' ? '' : sizeFor(open)} 사 줘`.replace(/\s+/g, ' ')); setOpen(null); onGo(); }}>사 줘</button>
-              <button type="button" className="btn" onClick={() => { nod.watch(open.id, sizeFor(open)); setOpen(null); onGo(); }}>가격 지켜봐 줘</button>
-            </div>
-          </div>
-        </div>
-      )}
-    </section>
-  );
-}
-
 /* ── 한 일 ── */
 function Tasks({ nod, onGo }: { nod: Nod; onGo: () => void }) {
   const now = Date.now();
@@ -206,11 +157,10 @@ function Me({ nod, sizes, onSizes, limit, onLimit }: { nod: Nod; sizes: typeof D
       <h1 className="page-h">나</h1>
       <h2 className="sec-h">내가 받은 것 <span className="tag">데모</span></h2>
       <dl className="stats">
-        <div><dt>덜 낸 금액</dt><dd className="num">{won(b.saved)}</dd></div>
         <div><dt>적립</dt><dd className="num">{won(b.points)}</dd></div>
         <div><dt>주문</dt><dd className="num">{b.orders}건</dd></div>
       </dl>
-      <p className="hint">덜 낸 금액은 같은 상품의 공식몰 가격과 비교했어요. 적립은 데모 값이에요.</p>
+      <p className="hint">적립은 데모 값이에요.</p>
 
       <h2 className="sec-h">내 사이즈</h2>
       {(['top', 'bottom', 'shoe'] as const).map((k) => (
@@ -231,7 +181,7 @@ function Me({ nod, sizes, onSizes, limit, onLimit }: { nod: Nod; sizes: typeof D
       </div>
 
       <h2 className="sec-h">Nod가 지키는 것</h2>
-      <a className="row link-row" href="#/rules"><span className="row-t"><b>원칙 11가지</b><small>결제는 언제나 여쭤보고, 수수료는 추천 순서를 바꾸지 않아요</small></span></a>
+      <a className="row link-row" href="#/rules"><span className="row-t"><b>원칙 10가지</b><small>결제는 언제나 여쭤보고, 수수료는 추천에 넣지 않아요</small></span></a>
     </section>
   );
 }

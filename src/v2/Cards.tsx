@@ -165,8 +165,8 @@ function Proposal({ c, live, limit, onTrust, onPick, onNo }: { c: ConsoleState; 
       <p className="ask-q">이렇게 할게요</p>
       {chips.length > 0 && <div className="chips static">{chips.map((x, i) => <span key={i} className="chip"><i>{x.label.ko}</i>{x.value.ko}</span>)}</div>}
       <ul className="plan">
-        <li>조건에 맞는 상품을 찾아 비교하고 하나 골라요</li>
-        <li>판매처마다 배송비까지 더해 가장 덜 드는 곳에서 사요</li>
+        <li>조건에 맞는 상품을 찾아 하나 골라요</li>
+        <li>내 사이즈 재고와 도착일을 확인하고 담아요</li>
         <li>합계가 한도 {won(limit)}을 넘거나, 가격이 오르면 결제 전에 다시 여쭤봐요</li>
       </ul>
       {live ? (
@@ -236,7 +236,7 @@ export function ReceiptCard({ receipt, store, title }: { receipt: Receipt; store
         <div key={o.id} className="order">
           <div className="order-ph">{o.productIds.slice(0, 3).map((id) => <Thumb key={id} id={id} size={48} />)}</div>
           <dl>
-            <div><dt>판매처</dt><dd>{sellerOf(o.sellerId).name.ko}</dd></div>
+            <div><dt>산 곳</dt><dd>{sellerOf(o.sellerId).name.ko}</dd></div>
             <div><dt>상품</dt><dd>{o.productIds.map((id) => store.getProduct(id)?.name.ko).join(', ')}</dd></div>
             <div><dt>도착 예정</dt><dd>{arrivalLabel(o.arriveAt, now).ko}</dd></div>
             <div><dt>주문번호</dt><dd className="num">{o.id}</dd></div>
@@ -246,10 +246,9 @@ export function ReceiptCard({ receipt, store, title }: { receipt: Receipt; store
       ))}
       <div className="sum"><span>총 결제</span><b className="num">{won(receipt.total)}</b></div>
       <ul className="gains">
-        {receipt.saved > 0 && <li><b className="num">{won(receipt.saved)}</b> 공식몰 가격보다 덜 냈어요</li>}
         <li><b className="num">{won(receipt.points)}</b> 적립했어요 <small>데모 적립 {Math.round(DEMO_POINT_RATE * 100)}%</small></li>
       </ul>
-      {fee && <p className="fee-note">이 판매처는 주문이 끝나면 Nod에 수수료를 내요. 추천 순서에는 쓰지 않아요.</p>}
+      {fee && <p className="fee-note">이 브랜드는 주문이 끝나면 Nod에 수수료를 내요. 어떤 상품을 고를지에는 쓰지 않아요.</p>}
     </section>
   );
 }

@@ -7,6 +7,8 @@ import { RuleAgent } from './agent';
 import { receiptOf } from './receipt';
 
 const tick = () => new Promise<void>((r) => setTimeout(r, 0));
+/** 상품을 파는 공식몰 id */
+const h0Brand = (pid: string) => createStore().offersOf(pid)[0].sellerId;
 
 /** v2 흐름: 언제나 제안(plan)에서 멈추고, 사람이 "알아서 해 줘"(trust) 또는 "내가 고를게"(approve)로 답한다 */
 function setup(request: string, opts: { limit?: number } = {}) {
@@ -108,14 +110,21 @@ describe('[R4] 금액이 늘면 늘어난 만큼 보여 주고 다시 묻는다'
   });
 });
 
-describe('[R11] 수수료는 추천 순서를 바꾸지 않는다', () => {
-  it('수수료를 내는 판매처가 있어도 판매처 순위는 배송비 포함 총액으로만 정해진다', () => {
-    const store = createStore();
-    const before = store.rankOffers('c1').map((r) => r.offer.sellerId);
+describe('[R10] 수수료는 추천에 넣지 않는다', () => {
+  it('다른 브랜드가 수수료를 더 내도 맡긴 일에서 고르는 상품은 같다', async () => {
+    const pickOf = async () => {
+      const h = setup('검정 울 코트, 20만원 이하');
+      await h.until((e) => e.type === 'plan');
+      h.agent.trust();
+      await h.until((e) => e.type === 'result');
+      return h.store.getState().orders[0].lines[0].productId;
+    };
+    const before = await pickOf();
     const saved = Object.fromEntries(Object.values(SELLERS).map((s) => [s.id, s.commission]));
     try {
-      for (const s of Object.values(SELLERS)) s.commission = s.id === before[before.length - 1] ? 0.3 : 0;
-      expect(store.rankOffers('c1').map((r) => r.offer.sellerId)).toEqual(before);
+      const chosen = h0Brand(before);
+      for (const s of Object.values(SELLERS)) s.commission = s.id === chosen ? 0 : 0.3;
+      expect(await pickOf()).toBe(before);
     } finally {
       for (const s of Object.values(SELLERS)) s.commission = saved[s.id];
     }
@@ -133,13 +142,12 @@ describe('[R11] 수수료는 추천 순서를 바꾸지 않는다', () => {
 });
 
 describe('영수증', () => {
-  it('합계, 공식몰보다 아낀 금액, 데모 적립을 계산한다', () => {
+  it('합계와 데모 적립을 계산한다', () => {
     const store = createStore();
     store.addToCart('c1', 'agent', 'M');
     const orders = store.checkout('agent')!;
     const r = receiptOf(orders, store);
     expect(r.total).toBe(orders.reduce((a, o) => a + o.total, 0));
-    expect(r.saved).toBeGreaterThanOrEqual(0);
     expect(r.points).toBe(Math.floor(r.total * 0.01));
   });
 });

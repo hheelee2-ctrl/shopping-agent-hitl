@@ -5,7 +5,7 @@ import type { Product } from '../store/types';
 
 /**
  * Nod가 먼저 건네는 제안. 사람이 한 적 없는 일을 했다고 말하지 않는다:
- * "지켜보던"이 아니라 "지켜볼까요?"처럼, 지금 진열대와 내 사이즈로 할 수 있는 일만 제안한다.
+ * "지켜보던"이 아니라 "지켜볼까요?"처럼, 지금 파는 상품과 내 사이즈로 할 수 있는 일만 제안한다.
  */
 export type Suggestion =
   | { kind: 'ask'; id: string; title: string; body: string; request: string }
@@ -36,21 +36,17 @@ export function openingSuggestions(store: Store, sizes: SizeProfile): Suggestion
     const budget = roundUp(coat.price * 1.1);
     out.push({
       kind: 'ask', id: 's-coat', title: `${color} 코트, ${won(budget)} 이하`,
-      body: `${sizes.top ?? 'M'} 사이즈로 판매처까지 비교해서 골라 드릴게요.`,
+      body: `${sizes.top ?? 'M'} 사이즈로 찾아서 하나 골라 드릴게요.`,
       request: `${color} 코트 ${sizes.top ?? 'M'}, ${budget / 10000}만원 이하`,
     });
   }
 
-  // 2) 가격 지켜보기: 판매처 가격 차가 큰(그래서 내릴 여지가 있는) 상품
-  const spread = (p: Product) => {
-    const ps = store.offersOf(p.id).map((o) => o.price);
-    return ps.length > 1 ? Math.max(...ps) - Math.min(...ps) : 0;
-  };
-  const watch = all.filter((p) => p.id !== coat?.id && p.category !== 'coat' && fits(p, sizes)).sort((a, b) => spread(b) - spread(a) || a.id.localeCompare(b.id))[0];
+  // 2) 가격 지켜보기: 코트가 아닌 것 중 가장 비싼 상품(내려오길 기다릴 만한 것)
+  const watch = all.filter((p) => p.id !== coat?.id && p.category !== 'coat' && fits(p, sizes)).sort((a, b) => b.price - a.price || a.id.localeCompare(b.id))[0];
   if (watch) {
     out.push({
       kind: 'watch', id: 's-watch', title: `${watch.name.ko}, 가격 내리면 알려 드릴까요?`,
-      body: `지금 ${won(watch.price)}부터예요. 판매처마다 가격이 달라서 내려올 때가 있어요.`,
+      body: `지금 ${won(watch.price)}이에요. 내려오면 바로 말씀드리고, 살지는 그때 여쭤볼게요.`,
       productId: watch.id, size: sizeOf(watch, sizes),
     });
   }

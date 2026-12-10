@@ -6,7 +6,7 @@ import { receiptOf } from './receipt';
 import { simulatedGateway, type ChargeResult, type PaymentGateway } from '../pay/gateway';
 import { isEligible, reasonOf, searchProducts, type Scored } from '../store/search';
 import { applyProfile, avoided, excludedNote, rankByTaste, tasteChip, tasteOf, tasteReason, type Applied } from '../store/taste';
-import { arrivalLabel, deadlineOf, DUTY_OVER, SELLERS, sellerOf } from '../store/sellers';
+import { arrivalLabel, deadlineOf, sellerOf } from '../store/sellers';
 import type { Ranked, Store } from '../store/store';
 import { sizeKindOf, type Category, type Color, type Criteria, type SizeKind } from '../store/types';
 
@@ -283,38 +283,6 @@ export class RuleAgent implements AgentAdapter {
       if (r === 'added') added++;
     }
     if (added === 0) return this.finish('failed', { ko: '담은 항목이 없어서 여기서 마쳤어요.', en: 'Nothing was added, so the run ended here.' });
-
-    // 6-e) 판매처가 3곳 이상이면 배송비와 반품 창구가 갈라진다. 결제 전에 확인받는다.
-    const groups = this.store.quote();
-    if (groups.length >= 3) {
-      const merge = this.mergeOption();
-      const ship = groups.reduce((a, q) => a + q.shipping, 0);
-      this.emit({
-        type: 'needs_input', id: 'q-split',
-        question: {
-          ko: `담은 상품이 판매처 ${groups.length}곳으로 나뉘어요. 주문이 ${groups.length}건, 택배도 ${groups.length}번 오고${ship > 0 ? ` 배송비가 ${won(ship).ko} 들어요` : ''}. 반품도 판매처마다 따로 해야 해요.`,
-          en: `Your items come from ${groups.length} sellers: ${groups.length} orders and ${groups.length} deliveries${ship > 0 ? `, ${won(ship).en} in shipping` : ''}, and returns go to each seller.`,
-        },
-        options: [
-          { id: 'keep', label: { ko: `${groups.length}곳 그대로 진행`, en: `Keep ${groups.length} sellers` } },
-          ...(merge ? [{
-            id: `merge:${merge.sellerId}`,
-            label: merge.diff > 0
-              ? { ko: `${sellerOf(merge.sellerId).name.ko} 한 곳으로 모으기 (${won(merge.diff).ko} 추가)`, en: `Combine at ${sellerOf(merge.sellerId).name.en} (+${won(merge.diff).en})` }
-              : { ko: `${sellerOf(merge.sellerId).name.ko} 한 곳으로 모으기 (${won(-merge.diff).ko} 절약)`, en: `Combine at ${sellerOf(merge.sellerId).name.en} (save ${won(-merge.diff).en})` },
-          }] : []),
-          { id: 'stop', label: { ko: '여기서 중단', en: 'Stop here' } },
-        ],
-      });
-      const a = await this.wait();
-      if (!ok()) return;
-      if (a === 'stop') return this.finish('cancelled', { ko: '결제 전에 중단했어요. 담긴 항목은 되돌릴 수 있어요.', en: 'Stopped before payment. Items in the cart can still be undone.' });
-      if (a.startsWith('merge:')) {
-        const sid = a.slice(6);
-        for (const l of this.store.getState().cart) this.store.switchSeller(l.productId, sid);
-        this.emit({ type: 'tool_call', id: 't-merge', tool: 'cart_add', label: { ko: `판매처 모으기: ${sellerOf(sid).name.ko}`, en: `Combine sellers at ${sellerOf(sid).name.en}` }, status: 'done', note: { ko: '주문 1건, 배송 1번으로 바뀌었어요', en: 'Now one order and one shipment' } });
-      }
-    }
 
     // 7) 결제 직전 승인 — Dial과 무관하게 사람이 승인한다
     await d(500);
@@ -723,30 +691,29 @@ export class RuleAgent implements AgentAdapter {
         pick = r; continue;
       }
 
-      // 6-d) 판매처 고르기: 배송비를 더한 총액이 가장 낮은 국내 판매처. 도착 마감이 있으면 그 안에 오는 곳 중에서.
+      // 6-d) 공식몰 재고와 도착일 확인. 도착 마감이 있으면 그 안에 오는지 본다.
       // 이미 담긴 상품에 하나 더 담을 때는 같은 판매처에서만
       const ranked = this.store.rankOffers(pick.product.id, size).filter((r) => !inCart || r.offer.sellerId === inCart.sellerId);
-      const domestic = ranked.filter((r) => !r.seller.overseas);
-      const abroad = ranked.find((r) => r.seller.overseas);
+      const domestic = ranked;
       const deadline = criteria.deliverBy ? deadlineOf(criteria.deliverBy, this.store.now()) : undefined;
       const inTime = deadline === undefined ? domestic : domestic.filter((r) => r.arriveAt <= deadline);
       const vid = `t-seller${attempt}${sfx}`;
-      const vlab = tag({ ko: `판매처 ${ranked.length}곳 비교`, en: `Compare ${ranked.length} sellers` });
+      const vlab = tag({ ko: '재고와 배송 확인', en: 'Check stock and delivery' });
       this.emit({ type: 'tool_call', id: vid, tool: 'compare', label: vlab, status: 'running', itemIds: [pick.product.id] });
       await d(600);
       if (!ok()) return 'end';
       let offer: Ranked | undefined = inTime[0];
       if (offer) {
-        this.emit({ type: 'tool_call', id: vid, tool: 'compare', label: vlab, status: 'done', itemIds: [pick.product.id], note: this.whyOffer(offer, ranked, criteria) });
+        this.emit({ type: 'tool_call', id: vid, tool: 'compare', label: vlab, status: 'done', itemIds: [pick.product.id], note: this.whyOffer(offer) });
       } else if (domestic.length > 0 && deadline !== undefined) {
-        // 마감 안에 오는 국내 판매처가 없다 — 늦게 오는 걸 담을지 묻는다
+        // 마감 안에 오지 않는다 — 늦게 오는 걸 담을지 묻는다
         const soonest = [...domestic].sort((a, b) => a.arriveAt - b.arriveAt)[0];
         const when = arrivalLabel(soonest.arriveAt, this.store.now());
         const dl = deadlineL(criteria.deliverBy!);
-        this.emit({ type: 'tool_call', id: vid, tool: 'compare', label: vlab, status: 'done', itemIds: [pick.product.id], note: { ko: `${dl} 오는 판매처가 없어요`, en: `No seller delivers ${dl.en}` } });
+        this.emit({ type: 'tool_call', id: vid, tool: 'compare', label: vlab, status: 'done', itemIds: [pick.product.id], note: { ko: `${dl.ko} 오지 않아요`, en: `Will not arrive ${dl.en}` } });
         this.emit({
           type: 'needs_input', id: `q-late${attempt}${sfx}`,
-          question: { ko: `${name(pick).ko}은(는) ${dl.ko} 받을 수 있는 판매처가 없어요. 가장 빠른 곳은 ${soonest.seller.name.ko}, ${when.ko}이에요.`, en: `No seller can deliver ${name(pick).en} ${dl.en}. The fastest is ${soonest.seller.name.en}: ${when.en.toLowerCase()}.` },
+          question: { ko: `${name(pick).ko}은(는) ${dl.ko} 받을 수 없어요. 지금 주문하면 ${when.ko}이에요.`, en: `${name(pick).en} cannot arrive ${dl.en}. Ordered now: ${when.en.toLowerCase()}.` },
           options: [
             { id: 'late', label: { ko: `${when.ko}로 담기`, en: `Add, ${when.en.toLowerCase()}` } },
             ...(round0 < 3 ? [{ id: 'other', label: { ko: '제때 오는 다른 상품 찾기', en: 'Find one that arrives in time' } }] : []),
@@ -758,31 +725,9 @@ export class RuleAgent implements AgentAdapter {
         if (a === 'other' && round0 < 3) { excluded.ids.add(pick.product.id); continue redo; }
         if (a !== 'late') { this.finish('cancelled', { ko: '요청에 따라 중단했어요.', en: 'Stopped as requested.' }); return 'end'; }
         offer = soonest;
-      } else if (abroad) {
-        // 국내에는 이 사이즈가 없고 해외직구에만 있다 — 배송·반품 조건이 달라 사람이 정한다
-        const when = arrivalLabel(abroad.arriveAt, this.store.now());
-        const duty = abroad.offer.price >= DUTY_OVER;
-        this.emit({ type: 'tool_call', id: vid, tool: 'compare', label: vlab, status: 'done', itemIds: [pick.product.id], note: { ko: '국내 판매처는 이 사이즈가 품절이에요', en: 'Sold out in this size at domestic sellers' } });
-        this.emit({
-          type: 'needs_input', id: `q-abroad${attempt}${sfx}`,
-          question: {
-            ko: `${name(pick).ko} ${szTag}은(는) ${abroad.seller.name.ko}에만 있어요. ${won(abroad.landed).ko}(배송비 포함), ${when.ko}, 단순 변심 반품이 안 돼요.${duty ? ' 관부가세가 따로 붙을 수 있어요.' : ''}`,
-            en: `${name(pick).en} ${szTag} is only at ${abroad.seller.name.en}: ${won(abroad.landed).en} with shipping, ${when.en.toLowerCase()}, no change-of-mind returns.${duty ? ' Import duties may apply.' : ''}`,
-          },
-          options: [
-            { id: 'abroad', label: { ko: '해외직구로 담기', en: 'Add from overseas' } },
-            ...(round0 < 3 ? [{ id: 'other', label: { ko: '국내 판매 상품 찾기', en: 'Find a domestic one' } }] : []),
-            { id: 'stop', label: { ko: '여기서 중단', en: 'Stop here' } },
-          ],
-        });
-        const a = await this.wait();
-        if (!ok()) return 'end';
-        if (a === 'other' && round0 < 3) { excluded.ids.add(pick.product.id); continue redo; }
-        if (a !== 'abroad') { this.finish('cancelled', { ko: '요청에 따라 중단했어요.', en: 'Stopped as requested.' }); return 'end'; }
-        offer = abroad;
       }
       if (!offer) {
-        this.emit({ type: 'tool_call', id: vid, tool: 'compare', label: vlab, status: 'failed', itemIds: [pick.product.id], note: { ko: '이 사이즈를 파는 판매처가 없어요', en: 'No seller has this size' } });
+        this.emit({ type: 'tool_call', id: vid, tool: 'compare', label: vlab, status: 'failed', itemIds: [pick.product.id], note: { ko: '이 사이즈 재고가 없어요', en: 'This size is out of stock' } });
         delete this.sizeMemo[kind];
         continue;
       }
@@ -894,50 +839,14 @@ export class RuleAgent implements AgentAdapter {
     return r?.landed ?? this.store.getProduct(pid)?.price ?? 0;
   }
 
-  /** 판매처가 3곳 이상으로 나뉘면, 한 곳으로 모을 수 있는지 본다. 모을 수 있는 판매처와 늘어나는 금액을 돌려준다. */
-  private mergeOption(): { sellerId: string; diff: number } | null {
-    const cart = this.store.getState().cart;
-    const before = this.store.cartTotal();
-    let best: { sellerId: string; diff: number } | null = null;
-    for (const s of Object.values(SELLERS)) {
-      if (s.overseas) continue;
-      const offers = cart.map((l) => this.store.getOffer(l.productId, s.id));
-      if (offers.some((o, i) => !o || (o.sizes[cart[i].size] ?? 0) < cart[i].qty)) continue;
-      const sub = offers.reduce((a, o, i) => a + o!.price * cart[i].qty, 0);
-      const total = sub + (s.freeOver !== undefined && sub >= s.freeOver ? 0 : s.fee);
-      const diff = total - before;
-      if (!best || diff < best.diff) best = { sellerId: s.id, diff };
-    }
-    return best;
-  }
-
-  /** 왜 이 판매처인지 한 줄로. 표시가 최저와 총액 최저가 다르거나, 해외직구를 뺐으면 그 이유를 말한다. */
-  private whyOffer(chosen: Ranked, ranked: Ranked[], c: Criteria): L {
-    const now = this.store.now();
-    const when = arrivalLabel(chosen.arriveAt, now);
+  /** 어디서, 얼마에, 언제 오는지 한 줄로 */
+  private whyOffer(chosen: Ranked): L {
+    const when = arrivalLabel(chosen.arriveAt, this.store.now());
     const ship: L = chosen.shipping <= 0 ? { ko: '무료배송', en: 'free shipping' } : { ko: `배송비 ${won(chosen.shipping).ko}`, en: `${won(chosen.shipping).en} shipping` };
-    const domestic = ranked.filter((r) => !r.seller.overseas);
-    const parts: L[] = [];
-    const sticker = [...domestic].sort((a, b) => a.offer.price - b.offer.price)[0];
-    if (sticker && sticker.offer.sellerId !== chosen.offer.sellerId && sticker.offer.price < chosen.offer.price && sticker.landed > chosen.landed) {
-      parts.push({
-        ko: `판매가는 ${sticker.seller.name.ko}가 ${won(sticker.offer.price).ko}으로 가장 낮지만, 배송비를 더하면 ${chosen.seller.name.ko}가 ${won(sticker.landed - chosen.landed).ko} 덜 들어요`,
-        en: `${sticker.seller.name.en} lists the lowest price (${won(sticker.offer.price).en}), but with shipping ${chosen.seller.name.en} costs ${won(sticker.landed - chosen.landed).en} less`,
-      });
-    } else if (c.deliverBy && domestic[0] && domestic[0].offer.sellerId !== chosen.offer.sellerId) {
-      const dl = deadlineL(c.deliverBy);
-      parts.push({ ko: `${dl.ko} 오는 곳 중 총액이 가장 낮아요`, en: `Lowest total among sellers delivering ${dl.en}` });
-    } else if (domestic.length === 1) {
-      parts.push({ ko: `이 사이즈는 국내에서 ${chosen.seller.name.ko}에만 있어요`, en: `Only ${chosen.seller.name.en} has this size domestically` });
-    } else {
-      parts.push({ ko: `${domestic.length}곳 중 배송비 포함 총액이 가장 낮아요`, en: `Lowest total with shipping of ${domestic.length}` });
-    }
-    parts.push({ ko: `${chosen.seller.name.ko}, ${won(chosen.landed).ko}, ${ship.ko}, ${when.ko}`, en: `${chosen.seller.name.en}, ${won(chosen.landed).en}, ${ship.en}, ${when.en.toLowerCase()}` });
-    const ab = ranked.find((r) => r.seller.overseas);
-    if (ab && ab.landed < chosen.landed) {
-      parts.push({ ko: `해외직구는 ${won(chosen.landed - ab.landed).ko} 싸지만 도착이 늦고 반품이 안 돼 뺐어요`, en: `Overseas is ${won(chosen.landed - ab.landed).en} cheaper but slow and non-returnable, so it was left out` });
-    }
-    return { ko: parts.map((x) => x.ko).join('. '), en: parts.map((x) => x.en).join('. ') };
+    return {
+      ko: `${chosen.seller.name.ko}, ${won(chosen.landed).ko}, ${ship.ko}, ${when.ko}`,
+      en: `${chosen.seller.name.en}, ${won(chosen.landed).en}, ${ship.en}, ${when.en.toLowerCase()}`,
+    };
   }
 
   /** 담을 수 없을 때: 남은 대안 중에서 고르게 한다. 고른 상품을 돌려주고, 대안이 없거나 중단이면 end/skipped. */

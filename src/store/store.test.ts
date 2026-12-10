@@ -1,3 +1,4 @@
+import { officialId } from './sellers';
 import { describe, expect, it } from 'vitest';
 import { describeCriteria, parseMulti, parseRequest } from './parser';
 import { isEligible, searchProducts } from './search';
@@ -174,32 +175,28 @@ describe('size', () => {
   });
 });
 
-describe('[R8] 판매처·배송비', () => {
+describe('공식몰 한 곳', () => {
   const TUE = new Date(2026, 9, 6, 10, 0).getTime();
-  it('합계에는 판매처별 배송비가 들어가고, 무료배송 기준은 판매처마다 따로 본다', () => {
+  it('상품마다 파는 곳은 그 브랜드 공식몰 한 곳뿐이다', () => {
     const s = createStore({ now: () => TUE });
-    s.addToCart('sh1', 'user', 'M', 'shelf'); // 68,000 + 배송비 2,500 (15만원 이상 무료)
-    expect(s.cartTotal()).toBe(70500);
-    s.addToCart('pt1', 'user', '32', 'shelf');
-    expect(s.quote()).toHaveLength(1);
-    expect(s.cartTotal()).toBe(68000 + s.getOffer('pt1', 'shelf')!.price); // 합이 15만원을 넘어 무료
+    for (const p of Object.values(s.getState().products)) {
+      expect(s.offersOf(p.id).map((o) => o.sellerId)).toEqual([officialId(p.brand)]);
+    }
   });
-  it('판매처 순위는 배송비 포함 총액, 해외직구는 맨 뒤', () => {
+  it('합계에는 공식몰 배송비가 들어가고, 7만원 이상이면 무료배송', () => {
     const s = createStore({ now: () => TUE });
-    const r = s.rankOffers('sh1', 'M');
-    expect(r[0].seller.id).toBe('daero');
-    const b = s.rankOffers('b1');
-    expect(b[b.length - 1].seller.overseas).toBe(true);
+    const cheap = Object.values(s.getState().products).find((p) => p.price < 70000 && s.availableSizes(p.id).length > 0)!;
+    s.addToCart(cheap.id, 'user', s.availableSizes(cheap.id)[0]);
+    expect(s.cartTotal()).toBe(cheap.price + 3000);
   });
-  it('결제하면 판매처마다 주문이 생기고 그 판매처 재고만 줄어든다', () => {
+  it('결제하면 브랜드마다 주문이 생기고 그 상품 재고가 줄어든다', () => {
     const s = createStore({ now: () => TUE });
     s.addToCart('c1', 'user', 'M');
     s.addToCart('sh1', 'user', 'M');
     const before = s.getOffer('c1', 'off-noirlab')!.sizes.M;
     const orders = s.checkout()!;
-    expect(orders.map((o) => o.sellerId).sort()).toEqual(['daero', 'off-noirlab']);
+    expect(orders.map((o) => o.sellerId).sort()).toEqual([officialId(s.getProduct('sh1')!.brand), 'off-noirlab'].sort());
     expect(s.getOffer('c1', 'off-noirlab')!.sizes.M).toBe(before - 1);
-    expect(orders.find((o) => o.sellerId === 'daero')!.arriveAt).toBeLessThan(orders.find((o) => o.sellerId === 'off-noirlab')!.arriveAt);
   });
 });
 

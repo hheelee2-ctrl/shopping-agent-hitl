@@ -4,7 +4,7 @@ import type { Order } from './types';
 
 const H = 3600000;
 const order: Order = {
-  id: '20261008-0001', sellerId: 'daero', lines: [], subtotal: 0, shipping: 0, total: 0,
+  id: '20261008-0001', sellerId: 'off-stride', lines: [], subtotal: 0, shipping: 0, total: 0,
   placedAt: 0, shipAt: 4 * H, arriveAt: 30 * H, by: 'user',
 };
 

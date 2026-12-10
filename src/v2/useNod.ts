@@ -58,7 +58,7 @@ export function useNod(profile: Profile) {
   profileRef.current = profile;
 
   const [thread, setThread] = useState<Msg[]>(() => [
-    { k: 'nod', id: 'hello', text: '안녕하세요, Nod예요. 찾을 옷을 말해 주시면 판매처까지 비교해서 골라 드려요. 결제는 언제나 여쭤보고 해요.' },
+    { k: 'nod', id: 'hello', text: '안녕하세요, Nod예요. 필요한 옷을 말해 주시면 찾아서 대신 사 드려요. 결제는 언제나 여쭤보고 해요.' },
     { k: 'suggest', id: 'opening', items: openingSuggestions(store, profile.sizes) },
   ]);
   const [tasks, setTasks] = useState<Record<string, Task>>({});
@@ -70,7 +70,7 @@ export function useNod(profile: Profile) {
   const push = useCallback((...m: Msg[]) => setThread((t) => [...t, ...m]), []);
   const say = useCallback((text: string) => push({ k: 'nod', id: uid('n'), text }), [push]);
 
-  // 다른 구매자와 판매처도 움직인다. 맡긴 일이 도는 동안 가격·재고가 바뀔 수 있다(R4)
+  // 다른 구매자와 브랜드도 움직인다. 맡긴 일이 도는 동안 가격·재고가 바뀔 수 있다(R4)
   useEffect(() => { market.start(); return () => market.stop(); }, [market]);
   useEffect(() => () => { agents.current.forEach((a) => a.stop()); }, []);
 
@@ -152,11 +152,11 @@ export function useNod(profile: Profile) {
     const p = store.getProduct(productId);
     if (!p) return;
     const id = uid('w');
-    const w: Watch = { id, productId, size, maxTotal: defaultTarget(store, productId, size), domesticOnly: true, days: 7, preapproved: false };
+    const w: Watch = { id, productId, size, maxTotal: defaultTarget(store, productId, size), days: 7, preapproved: false };
     setWatches((all) => ({ ...all, [id]: { w, day: 0, status: 'watching', startedAt: Date.now(), best: null, last: '' } }));
     push(
       { k: 'me', id: uid('m'), text: `${p.name.ko} ${size === 'FREE' ? '' : size} 가격 내리면 알려 줘`.replace(/\s+/g, ' ').trim() },
-      { k: 'nod', id: uid('n'), text: `지켜볼게요. 국내 판매처에서 배송비 포함 ${won(w.maxTotal)} 이하로 내려오면 바로 말씀드릴게요. 그때 살지는 그때 여쭤볼게요.` },
+      { k: 'nod', id: uid('n'), text: `지켜볼게요. 배송비 포함 ${won(w.maxTotal)} 이하로 내려오면 바로 말씀드릴게요. 그때 살지는 그때 여쭤볼게요.` },
       { k: 'watch', id: uid('k'), watchId: id },
     );
   }, [store, push]);
@@ -177,7 +177,7 @@ export function useNod(profile: Profile) {
     if (v.kind === 'match') {
       next = { ...next, status: 'asked', best: v.total, offer: { sellerId: v.sellerId, total: v.total } };
       push(
-        { k: 'nod', id: uid('n'), text: `${name}, ${sellerOf(v.sellerId).name.ko}에서 배송비 포함 ${won(v.total)}으로 내려왔어요. ${cur.w.size === 'FREE' ? '재고도' : `${cur.w.size} 사이즈도`} 있어요. 알아서 살까요?` },
+        { k: 'nod', id: uid('n'), text: `${name}, ${sellerOf(v.sellerId).name.ko}에서 배송비 포함 ${won(v.total)}으로 내려왔어요. ${cur.w.size === 'FREE' ? '재고도' : `${cur.w.size} 사이즈 재고도`} 있어요. 알아서 살까요?` },
         { k: 'watch', id: uid('k'), watchId: id },
       );
     }

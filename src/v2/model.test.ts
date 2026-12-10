@@ -38,7 +38,7 @@ describe('표시', () => {
     expect(dayLabel(new Date(2026, 11, 1).getTime(), now)).toBe('12월 1일');
   });
   it('내가 받은 것은 영수증의 합이다', () => {
-    const r = { orders: [{ id: 'a', sellerId: 's', total: 100, arriveAt: 0, productIds: [], commission: true }], total: 100, saved: 10, points: 1 };
-    expect(benefitsOf([r, r])).toEqual({ orders: 2, spent: 200, saved: 20, points: 2 });
+    const r = { orders: [{ id: 'a', sellerId: 's', total: 100, arriveAt: 0, productIds: [], commission: true }], total: 100, points: 1 };
+    expect(benefitsOf([r, r])).toEqual({ orders: 2, spent: 200, points: 2 });
   });
 });
