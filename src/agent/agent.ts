@@ -1,7 +1,8 @@
-import type { AgentAdapter, AgentEvent, L, Level, PlanStep, RunOptions } from '../engine/types';
+import type { AgentAdapter, AgentEvent, L, Level, PlanStep, Receipt, RunOptions } from '../engine/types';
 import { CATEGORY_L, COLOR_L } from '../store/labels';
 import { deadlineL, describeCriteria, restate } from '../store/parser';
 import { ruleInterpreter, type InterpretedBy, type Interpreter } from './interpret';
+import { receiptOf } from './receipt';
 import { simulatedGateway, type ChargeResult, type PaymentGateway } from '../pay/gateway';
 import { isEligible, reasonOf, searchProducts, type Scored } from '../store/search';
 import { applyProfile, avoided, excludedNote, rankByTaste, tasteChip, tasteOf, tasteReason, type Applied } from '../store/taste';
@@ -45,6 +46,8 @@ export class RuleAgent implements AgentAdapter {
   private waiter: ((v: string) => void) | null = null;
   private stopped = false;
   private paid = false;
+  /** 이번 일에 "알아서 해 줘"를 받았는지. 받으면 담기를 묻지 않고, 한도·조건이 그대로면 결제도 묻지 않는다 */
+  private trusted = false;
   /** 결제창이 열려 있는 동안. 이때는 담은 항목을 되돌리지 않는다(결제 중인 금액이 바뀌므로). */
   private charging = false;
   private gatePending = false;
@@ -64,6 +67,7 @@ export class RuleAgent implements AgentAdapter {
     this.onEvent = onEvent;
     this.stopped = false;
     this.paid = false;
+    this.trusted = false;
     this.charging = false;
     this.gatePending = false;
     this.undoEmptied = false;
@@ -75,6 +79,7 @@ export class RuleAgent implements AgentAdapter {
   }
 
   approve() { this.release('approve'); }
+  trust() { this.release('trust'); }
   reject() { this.release('reject'); }
   answer(optionId: string) { this.release(optionId); }
 
@@ -125,16 +130,23 @@ export class RuleAgent implements AgentAdapter {
     }
   }
 
-  private emitGate() {
+  private gateExtra: { auto?: boolean; increase?: number } = {};
+  private emitGate(extra?: { auto?: boolean; increase?: number }) {
+    if (extra) this.gateExtra = extra;
     const cart = this.store.getState().cart;
     const total = this.store.cartTotal();
-    this.emit({ type: 'payment_gate', itemIds: cart.map((l) => l.productId), total, limit: this.opts.limit, exceeded: total > this.opts.limit });
+    const { auto, increase } = this.gateExtra;
+    this.emit({
+      type: 'payment_gate', itemIds: cart.map((l) => l.productId), total, limit: this.opts.limit, exceeded: total > this.opts.limit,
+      ...(auto ? { auto } : {}), ...(increase ? { increase } : {}),
+    });
   }
 
-  private finish(status: 'done' | 'failed' | 'cancelled', summary: L) {
+  private finish(status: 'done' | 'failed' | 'cancelled', ...rest: [L] | [Receipt, L]) {
     this.unsub?.();
     this.unsub = null;
-    this.emit({ type: 'result', status, summary });
+    const [receipt, summary] = rest.length === 2 ? rest : [undefined, rest[0]];
+    this.emit({ type: 'result', status, summary, ...(receipt ? { receipt } : {}) });
   }
 
   private levelOf(s: Scored, tie: Set<string>): Level {
@@ -261,6 +273,7 @@ export class RuleAgent implements AgentAdapter {
       const a = await this.wait();
       if (!ok()) return;
       if (a === 'reject') return this.finish('cancelled', { ko: '계획을 취소해서 아무것도 하지 않았어요.', en: 'Plan cancelled. Nothing was done.' });
+      if (a === 'trust') this.trusted = true;
     }
 
     let added = 0;
@@ -306,10 +319,15 @@ export class RuleAgent implements AgentAdapter {
     // 7) 결제 직전 승인 — Dial과 무관하게 사람이 승인한다
     await d(500);
     if (!ok()) return;
+    // "알아서"로 맡겼으면 처음 본 합계가 동의한 금액이다. 늘어나면 늘어난 만큼 보여 주고 다시 묻는다(R4)
+    let agreed: number | undefined;
     for (let round = 1; ; round++) {
-      this.gatePending = true;
-      this.emitGate();
-      const a = await this.wait();
+      const total = this.store.cartTotal();
+      agreed ??= total;
+      const auto = this.trusted && total <= this.opts.limit && total <= agreed;
+      this.gatePending = !auto;
+      this.emitGate({ auto, increase: total > agreed ? total - agreed : undefined });
+      const a = auto ? 'approve' : await this.wait();
       this.gatePending = false;
       if (!ok()) return;
       if (a === 'reject') {
@@ -321,6 +339,7 @@ export class RuleAgent implements AgentAdapter {
       const issues = this.store.cartIssues();
       if (issues.length === 0) break;
       const before = this.store.cartTotal();
+      const up = issues.reduce((acc, x) => acc + (x.kind === 'price' ? Math.max(0, x.to - x.from) * (this.store.getState().cart.find((l) => l.productId === x.productId)?.qty ?? 1) : 0), 0);
       const said = issues.map((x) => {
         const n = this.store.getProduct(x.productId)!.name;
         return x.kind === 'price'
@@ -332,8 +351,8 @@ export class RuleAgent implements AgentAdapter {
       this.emit({
         type: 'needs_input', id: `q-payfix${round}`,
         question: {
-          ko: `결제하려는 순간 가격이나 재고가 바뀌었어요. ${said.map((x) => x.ko).join(', ')}. 그래서 결제하지 않았어요.`,
-          en: `The price or stock changed right before payment: ${said.map((x) => x.en).join('; ')}. Nothing was charged.`,
+          ko: `결제하려는 순간 가격이나 재고가 바뀌었어요. ${said.map((x) => x.ko).join(', ')}.${up > 0 ? ` 동의한 금액보다 ${won(up).ko} 늘어요.` : ''} 그래서 결제하지 않았어요.`,
+          en: `The price or stock changed right before payment: ${said.map((x) => x.en).join('; ')}.${up > 0 ? ` That is ${won(up).en} more than you agreed to.` : ''} Nothing was charged.`,
         },
         options: [
           { id: 'refresh', label: { ko: '바뀐 내용으로 다시 확인', en: 'Review the changes' } },
@@ -432,7 +451,7 @@ export class RuleAgent implements AgentAdapter {
     emitPay('t-pay-confirm', 'done', { ko: '주문 확인 완료', en: 'Orders confirmed' }, { ko: `주문 ${orders.length}건`, en: `${orders.length} order${orders.length > 1 ? 's' : ''}` });
     const now = this.store.now();
     const lines = orders.map((o) => ({ s: sellerOf(o.sellerId).name, w: arrivalLabel(o.arriveAt, now) }));
-    this.finish('done', {
+    this.finish('done', receiptOf(orders, this.store), {
       ko: `결제를 승인해 주문 ${orders.length}건이 접수됐어요. ${lines.map((x) => `${x.s.ko} ${x.w.ko}`).join(', ')} 예정이에요.`,
       en: `Payment approved. ${orders.length} order${orders.length > 1 ? 's' : ''} placed: ${lines.map((x) => `${x.s.en}, ${x.w.en.toLowerCase()}`).join('; ')}.`,
     });
@@ -607,7 +626,7 @@ export class RuleAgent implements AgentAdapter {
     }
 
     // 6) 담기 — 담는 시점의 실제 재고·가격을 다시 확인한다
-    const gated = dial !== 'auto';
+    const gated = dial !== 'auto' && !this.trusted;
     for (let attempt = 1; ; attempt++) {
       // 6-a) 합계 예산: 이걸 담으면 넘는지 담기 전에 확인한다
       if (ctx.budget !== undefined) {

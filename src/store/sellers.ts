@@ -23,6 +23,8 @@ export interface Seller {
   /** 반품 배송비(원). 0이면 무료 반품 */
   returnFee: number;
   overseas?: boolean;
+  /** 결제까지 끝난 주문에 판매처가 Nod에 내는 성과 수수료율(데모). 순위 계산에는 쓰지 않는다(R11) */
+  commission?: number;
 }
 
 export const BRANDS = ['NOIR LAB', 'MAISON ARC', 'OAKWARD', 'ATELIER 9', 'TRAIL & CO', 'STRIDE'] as const;
@@ -32,14 +34,14 @@ export const officialId = (brand: string) => `off-${slug(brand)}`;
 const official = (brand: string): Seller => ({
   id: officialId(brand), kind: 'official',
   name: { ko: `${brand} 공식몰`, en: `${brand} Official` },
-  fee: 3000, freeOver: 70000, cutoff: 14, days: 2, returnDays: 7, returnFee: 5000,
+  fee: 3000, freeOver: 70000, cutoff: 14, days: 2, returnDays: 7, returnFee: 5000, commission: 0.03,
 });
 
 const LIST: Seller[] = [
   ...BRANDS.map(official),
   {
     id: 'shelf', kind: 'select', name: { ko: '선반 셀렉트', en: 'Shelf Select' },
-    fee: 2500, freeOver: 150000, cutoff: 15, days: 1, returnDays: 14, returnFee: 0,
+    fee: 2500, freeOver: 150000, cutoff: 15, days: 1, returnDays: 14, returnFee: 0, commission: 0.05,
   },
   {
     id: 'daero', kind: 'mall', name: { ko: '대로몰', en: 'Daero Mall' },

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseMulti, restate } from './parser';
 import { HELD_OUT, REQUESTS, type Expect } from './requests.fixture';
-import { TASKS } from '../study/study';
 
 /** 요청 하나가 기대한 조건으로 해석됐는지. 틀린 항목 이름을 돌려준다. */
 export function check(text: string, e: Expect): string[] {
@@ -41,12 +40,16 @@ describe('요청 해석 확인용 세트 (규칙을 맞추지 않은 문장)', (
   });
 });
 
-describe('[R5] 사용성 테스트 과제 문구는 그대로 붙여 넣어도 모르는 표현이 없다', () => {
-  // 모르는 표현 질문이 과제마다 인위적으로 생기면 질문 수 지표가 흐려진다
-  const want: Record<string, string> = { T1: 'coat', T2: 'sneakers', T3: 'bag' };
-  it.each(TASKS.filter((x) => x.kind === 'dial').map((x) => [x.id, x.brief.ko] as const))('%s %s', (id, text) => {
+describe('[R5] 과제처럼 쓴 요청 문장도 모르는 표현 없이 읽는다', () => {
+  // 예전 사용성 테스트 과제 문구. 모르는 표현 질문이 인위적으로 생기지 않아야 한다
+  const BRIEFS: [string, string][] = [
+    ['출근할 때 입을 검정 울 코트를 20만원 이하로 사 보세요.', 'coat'],
+    ['주말에 신을 화이트 스니커즈를 15만원 이하로 사 보세요.', 'sneakers'],
+    ['매일 들고 다닐 가방을 10만원 이하로 사 보세요.', 'bag'],
+  ];
+  it.each(BRIEFS)('%s', (text, want) => {
     const c = parseMulti(text).items[0];
-    expect(c.category).toBe(want[id]);
+    expect(c.category).toBe(want);
     expect(c.unknown).toEqual([]);
   });
   it.each(['코트 사줘', '가방 10만원 이하로 사 보세요', '매일 들고 다닐 가방', '데일리로 쓸 가방 사고 싶어'])('%s', (text) => {

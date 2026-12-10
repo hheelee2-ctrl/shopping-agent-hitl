@@ -44,9 +44,23 @@ export type AgentEvent =
       total: number;
       limit: number;
       exceeded: boolean;
+      /** 사람이 이 일에 "알아서 해 줘"를 줘서 묻지 않고 결제한다 */
+      auto?: boolean;
+      /** 처음 동의한 금액보다 늘어난 만큼(원) */
+      increase?: number;
     }
-  | { type: 'result'; status: 'done' | 'failed' | 'cancelled'; summary: L }
+  | { type: 'result'; status: 'done' | 'failed' | 'cancelled'; summary: L; receipt?: Receipt }
   | { type: 'undo'; targetId: string; status: 'done' | 'blocked'; reason?: L };
+
+/** 결제가 끝난 일의 영수증. 결과 카드가 그대로 보여준다. */
+export interface Receipt {
+  orders: { id: string; sellerId: string; total: number; arriveAt: number; productIds: string[]; commission: boolean }[];
+  total: number;
+  /** 같은 상품의 공식몰 가격보다 덜 낸 금액(원) */
+  saved: number;
+  /** 데모 적립(합계의 1%). 실제 적립률이 아니다 */
+  points: number;
+}
 
 export type SizeProfile = Partial<Record<'top' | 'shoe' | 'bottom', string>>;
 
@@ -75,6 +89,8 @@ export interface RunOptions {
 export interface AgentAdapter {
   start(opts: RunOptions, onEvent: (e: AgentEvent) => void): void;
   approve(): void;
+  /** 제안에 "알아서 해 줘"로 답한다. 이 일의 담기와 결제(한도·조건이 그대로일 때)까지 맡긴다 */
+  trust(): void;
   reject(): void;
   answer(optionId: string): void;
   undo(targetId: string): void;
