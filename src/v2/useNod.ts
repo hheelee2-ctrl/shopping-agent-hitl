@@ -11,6 +11,7 @@ import { sellerOf } from '../store/sellers';
 import { createStore } from '../store/store';
 import { askKey, statusOf, type Msg, type Task } from './model';
 import { openingSuggestions } from './suggest';
+import { raisePriceOnAdd, testModeOf } from './testMode';
 
 export type WatchStatus = 'watching' | 'asked' | 'bought' | 'ended';
 export interface WatchState {
@@ -71,7 +72,12 @@ export function useNod(profile: Profile) {
   const say = useCallback((text: string) => push({ k: 'nod', id: uid('n'), text }), [push]);
 
   // 다른 구매자와 브랜드도 움직인다. 맡긴 일이 도는 동안 가격·재고가 바뀔 수 있다(R4)
-  useEffect(() => { market.start(); return () => market.stop(); }, [market]);
+  // 사용자 테스트(?test=price-up)에서는 무작위 시장을 멈추고, 담는 순간 가격을 한 번 올린다
+  useEffect(() => {
+    if (testModeOf(location.search) === 'price-up') return raisePriceOnAdd(store);
+    market.start();
+    return () => market.stop();
+  }, [market, store]);
   useEffect(() => () => { agents.current.forEach((a) => a.stop()); }, []);
 
   // 작업 상태는 ref에 두고 화면용 state로 복사한다. 이벤트에 따라 대화에 카드를 붙이는 부수 효과를 updater 밖에서 하려고.
