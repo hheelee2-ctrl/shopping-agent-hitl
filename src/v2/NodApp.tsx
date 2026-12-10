@@ -88,7 +88,7 @@ function Chat({ nod, limit }: { nod: Nod; limit: number }) {
           <b>Nod</b>
           <span aria-live="polite">{status}</span>
         </div>
-        <a className="chat-about" href="#/">소개</a>
+        <a className="chat-about" href="#/about">소개</a>
       </header>
       <div className="thread" role="log" aria-live="polite">
         {nod.thread.map((m) => {

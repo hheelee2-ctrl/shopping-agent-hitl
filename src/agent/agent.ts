@@ -256,7 +256,7 @@ export class RuleAgent implements AgentAdapter {
     const steps: PlanStep[] = ctx.multi
       ? [
           { id: 'p1', tool: 'search', label: multiLabel(`항목별로 상품 검색 (${items.length}개)`, `Search each item (${items.length})`) },
-          { id: 'p2', tool: 'compare', label: multiLabel('항목마다 후보 비교 및 추천', 'Compare candidates and recommend per item') },
+          { id: 'p2', tool: 'compare', label: multiLabel('항목마다 하나씩 고르기', 'Compare candidates and recommend per item') },
           { id: 'p3', tool: 'cart_add', label: ctx.budget !== undefined
             ? multiLabel(`합계 ${won(ctx.budget).ko} 안에서 담기. 넘으면 멈추고 묻기`, `Add within ${won(ctx.budget).en} total — stop and ask if it would go over`)
             : multiLabel('추천 상품을 차례로 장바구니에 담기', 'Add the picks to cart one by one') },
@@ -264,7 +264,7 @@ export class RuleAgent implements AgentAdapter {
         ]
       : [
           { id: 'p1', tool: 'search', label: { ko: '조건에 맞는 상품 찾기', en: 'Find products that match' } },
-          { id: 'p2', tool: 'compare', label: { ko: '후보를 비교해 하나 추천하기', en: 'Compare and recommend one' } },
+          { id: 'p2', tool: 'compare', label: { ko: '조건에 맞는 상품 하나 고르기', en: 'Compare and recommend one' } },
           { id: 'p3', tool: 'cart_add', label: { ko: '추천 상품을 장바구니에 담기', en: 'Add the pick to cart' } },
           { id: 'p4', tool: 'pay', label: { ko: '결제 전에 물어보기 (승인 전에는 결제하지 않아요)', en: 'Ask before paying (nothing is paid until you approve)' } },
         ];
@@ -559,7 +559,7 @@ export class RuleAgent implements AgentAdapter {
 
     // 5) 비교 — 차이가 작거나 확신이 낮으면 사람에게 넘긴다
     const cid = `t-compare${sfx}`;
-    const clab = tag({ ko: '후보 비교', en: 'Compare candidates' });
+    const clab = tag({ ko: '후보 고르기', en: 'Pick a candidate' });
     this.emit({ type: 'tool_call', id: cid, tool: 'compare', label: clab, status: 'running' });
     await d(800);
     if (!ok()) return 'end';

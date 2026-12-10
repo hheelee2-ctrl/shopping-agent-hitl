@@ -2,9 +2,10 @@ import NodApp from './v2/NodApp';
 import Landing from './v2/Landing';
 import { useEffect, useState } from 'react';
 
-const read = () => (location.hash.startsWith('#/app') ? 'app' : 'landing');
+// 첫 화면은 대화. 소개는 #/about, 원칙은 #/rules로 연다.
+const read = () => (/^#\/(about|rules)/.test(location.hash) ? 'landing' : 'app');
 
-/** 해시 라우팅: #/ 랜딩(#/rules는 랜딩의 원칙 섹션), #/app 대화. 설정 화면은 없다(맡길지는 일마다 대화에서 묻는다, R2). */
+/** 해시 라우팅: 기본(#/, #/app) 대화, #/about 소개, #/rules 소개의 원칙 섹션. 설정 화면은 없다(맡길지는 일마다 대화에서 묻는다, R2). */
 export default function Shell() {
   const [route, setRoute] = useState<'landing' | 'app'>(read);
   useEffect(() => {

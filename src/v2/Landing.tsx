@@ -24,14 +24,14 @@ export default function Landing() {
     <div className="ld">
       <header className="ld-top">
         <span className="ld-mark"><Pulse busy={false} size={10} /> Nod</span>
-        <a className="ld-try" href="#/app">써 보기</a>
+        <a className="ld-try" href="#/">써 보기</a>
       </header>
 
       {/* 1. 한 줄 소개 */}
       <section className="ld-hero">
         <h1>말하면 대신<br />사 주는 쇼핑 비서</h1>
         <p>필요한 옷을 말하면 Nod가 찾아서 대신 사요. 맡길지는 일마다 묻고, 맡기면 결제까지 끝내요.</p>
-        <a className="ld-cta" href="#/app">대화 시작하기 <ArrowRight size={18} weight="bold" /></a>
+        <a className="ld-cta" href="#/">대화 시작하기 <ArrowRight size={18} weight="bold" /></a>
         <small>상품과 브랜드는 모두 가상이고, 결제는 데모예요.</small>
       </section>
 
@@ -122,7 +122,7 @@ export default function Landing() {
       {/* 8. 시작 */}
       <section className="ld-end">
         <h2>한번 맡겨 보세요</h2>
-        <a className="ld-cta" href="#/app">대화 시작하기 <ArrowRight size={18} weight="bold" /></a>
+        <a className="ld-cta" href="#/">대화 시작하기 <ArrowRight size={18} weight="bold" /></a>
       </section>
     </div>
   );

@@ -21,8 +21,8 @@ describe('작업 상태', () => {
   });
   it('지금 하는 일 한 줄은 진행 중인 단계의 이름이다', () => {
     let s = reduce(initialState, { type: 'start' });
-    s = ev(s, { type: 'event', event: { type: 'tool_call', id: 't1', tool: 'compare', label: { ko: '판매처 비교', en: '' }, status: 'running' } });
-    expect(liveLine(s)).toBe('판매처 비교 중…');
+    s = ev(s, { type: 'event', event: { type: 'tool_call', id: 't1', tool: 'compare', label: { ko: '후보 고르기', en: '' }, status: 'running' } });
+    expect(liveLine(s)).toBe('후보 고르기 중…');
   });
 });
 
