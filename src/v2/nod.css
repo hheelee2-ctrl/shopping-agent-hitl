@@ -112,3 +112,4 @@
 .track { display: flex; flex-direction: column; gap: var(--sp-2); }
 .track-h { font-size: var(--t-xs); color: var(--ink-2); }
 .step.s-pending .step-t { color: var(--ink-3); }
+.btns .btn.ghost:only-child { padding: 0; height: auto; }

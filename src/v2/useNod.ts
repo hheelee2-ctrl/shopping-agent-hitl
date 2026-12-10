@@ -177,7 +177,7 @@ export function useNod(profile: Profile) {
     if (v.kind === 'match') {
       next = { ...next, status: 'asked', best: v.total, offer: { sellerId: v.sellerId, total: v.total } };
       push(
-        { k: 'nod', id: uid('n'), text: `${name}, ${sellerOf(v.sellerId).name.ko}에서 배송비 포함 ${won(v.total)}로 내려왔어요. ${cur.w.size === 'FREE' ? '재고도' : `${cur.w.size} 사이즈도`} 있어요. 알아서 살까요?` },
+        { k: 'nod', id: uid('n'), text: `${name}, ${sellerOf(v.sellerId).name.ko}에서 배송비 포함 ${won(v.total)}으로 내려왔어요. ${cur.w.size === 'FREE' ? '재고도' : `${cur.w.size} 사이즈도`} 있어요. 알아서 살까요?` },
         { k: 'watch', id: uid('k'), watchId: id },
       );
     }

@@ -167,7 +167,7 @@ function Proposal({ c, live, limit, onTrust, onPick, onNo }: { c: ConsoleState; 
       <ul className="plan">
         <li>조건에 맞는 상품을 찾아 비교하고 하나 골라요</li>
         <li>판매처마다 배송비까지 더해 가장 덜 드는 곳에서 사요</li>
-        <li>합계가 한도 {won(limit)}를 넘거나, 가격이 오르면 결제 전에 다시 여쭤봐요</li>
+        <li>합계가 한도 {won(limit)}을 넘거나, 가격이 오르면 결제 전에 다시 여쭤봐요</li>
       </ul>
       {live ? (
         <>
@@ -295,7 +295,7 @@ export function WatchCard({ s, latest, nod, store }: { s: WatchState; latest: bo
         <div>
           <b>{p?.name.ko}{s.w.size !== 'FREE' ? ` ${s.w.size}` : ''}</b>
           <span className="num">목표 배송비 포함 {won(s.w.maxTotal)} 이하</span>
-          <small><Pulse busy={busy} size={7} /> {s.status === 'watching' ? `${s.day}일째 지켜보는 중${s.best ? ` · 지금 최저 ${won(s.best)}` : ''}` : s.status === 'asked' ? '조건이 맞았어요' : s.status === 'bought' ? '샀어요' : '지켜보기 끝'}</small>
+          {latest && <small><Pulse busy={busy} size={7} /> {s.status === 'watching' ? `${s.day}일째 지켜보는 중${s.best ? ` · 지금 최저 ${won(s.best)}` : ''}` : s.status === 'asked' ? '조건이 맞았어요' : s.status === 'bought' ? '샀어요' : '지켜보기 끝'}</small>}
         </div>
       </div>
       {latest && s.status === 'asked' && (
